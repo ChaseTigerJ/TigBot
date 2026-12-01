@@ -1,632 +1,290 @@
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|---------Bot Information---------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
+"""TigBot, originally programmed by Blk-S-Bellamy (ßlk-S-Bellamy).
 
-VERSION="TigBot0.4"
-program_info = f"""
-⣝⡵⡯⣯⣝⡵⡯⣯⣝⡵⡯⣯⣝⡵⡯⣯⣝⡵⢾
-¤|        __         |¤
-¤|     -=(¤ '.       |¤
-¤|        '.-.\      |¤
-¤|        /|  \\     |¤
-¤|        '|  ||     |¤
-¤|         ▄\_):,    |¤
-¤|  PROGRAMMED BY:   |¤
-⣝⡵⡯|ßlk-S-Bellamy|⣝⡵⡯⢾
-══{VERSION}══
-══https://github.com/Blk-S-Bellamy?tab=repositories══
+2.0 modernization in ChaseTigerJ/TigBot: safe startup, configuration, state,
+moderation and async optional AI. SPDX-License-Identifier: GPL-3.0-only
 """
-
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|-------------------Imports----------------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-
-import os
-import time
-import socket
-import openai  # openai api library
+import argparse
 import asyncio
-import requests  # packages for API communication
-import discord  # Pycord
-import importlib
-import urllib.error
-import urllib.request
-import TigBot_config as tc
-import TigBot_logging as tl
-import discord.ext.commands as commands
-import CNDBL_0_4 as cn  # importing database manager
-import random
+import logging
+import sqlite3
+import time
 
-from datetime import datetime
-from bs4 import BeautifulSoup
-from requests.exceptions import ConnectTimeout
-from dotenv import load_dotenv  # used to hide api key
+import discord
+from dotenv import load_dotenv
 
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|----------------Import Config-------------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-# import functionality from externalized scripts for readability
+from TigBot_ai import AIError, AIService
+from TigBot_config import ConfigurationError, REPOSITORY, Settings, load_settings
+from TigBot_storage import Storage, read_joke
 
-Welcome_Channel_id = tc.Welcome_Channel_id
-guild_id_lst = tc.guild_id_lst
-vc_creation_id = tc.vc_creation_id
-vc_creation_category = tc.vc_creation_category
-vc_pre_decor = tc.vc_pre_decor
-vc_post_decor = tc.vc_post_decor
-log_channel_id = tc.log_channel_id
-log_joke_calls = tc.log_joke_calls
-log_vc_creation = tc.log_vc_creation
-log_vc_deletion = tc.log_vc_deletion
-db_gen_vc = tc.db_gen_vc
-db_bot_events = tc.db_bot_events
-db_slash_commands = tc.db_slash_commands 
-db_ai_conversations = tc.db_ai_conversations
-
-log_db_gen_vc = tl.log_db_gen_vc
-log_db_bot_events = tl.log_db_bot_events
-log_db_slash_commands = tl.log_db_slash_commands
-log_db_ai_conversations = tl.log_db_ai_conversations
-
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|---------Setting Global Variables---------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-
-intents = discord.Intents.default()
-intents = intents.all()
-intents.members = True
-load_dotenv()
-unix = time.time()  # setting unix time
-s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)  
-s.settimeout(1.0) # setting the timeout for one second.
-bot = commands.Bot(command_prefix='/', intents=intents)
-now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')  # set date-time 
-
-guild_id_ = 0  # contains the guild id on runtime
-created_vc = [] # contains all of the voice channels generated during runtime
-
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|----------------Core Functions------------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
+VERSION = "TigBot 2.0-dev"
+program_info = (
+    f"{VERSION}\nOriginal developer: Blk-S-Bellamy (ßlk-S-Bellamy)\n"
+    "https://github.com/Blk-S-Bellamy/TigBot\n"
+    "Modernization: https://github.com/ChaseTigerJ/TigBot\nGNU GPL version 3"
+)
+LOG = logging.getLogger("tigbot")
 
 
-async def set_bot_status():
-    await bot.change_presence(activity=discord.Activity(type=discord.ActivityType.watching, name=tc.bot_status))
-    return
+def build_intents(settings):
+    intents = discord.Intents.none()
+    intents.guilds = True
+    intents.voice_states = bool(settings.vc_creation_id)
+    intents.guild_messages = settings.ai_enabled
+    intents.message_content = settings.ai_enabled and settings.message_content
+    return intents
 
 
-@bot.event
-async def on_ready():
-    print(f"{bot.user} is ready and online!")
-    await startup_vc_purge()  # purge generated vc that are empty at bot startup
-    # await set_bot_status()  # set the bot status
-    await tl.log_db_bot_events("debug", "startup", 0, 0)
+class TigBot(discord.Bot):
+    def __init__(self, settings, storage, ai):
+        super().__init__(intents=build_intents(settings),
+                         allowed_mentions=discord.AllowedMentions.none(),
+                         debug_guilds=list(settings.guild_ids))
+        self.settings = settings
+        self.storage = storage
+        self.ai = ai
+        self.voice_lock = asyncio.Lock()
+        self.ai_lock = asyncio.Lock()
+        self.next_ai_at = 0.0
+        self.startup_complete = False
+
+    async def close(self):
+        try:
+            await self.ai.close()
+        finally:
+            await super().close()
 
 
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|--------------Logging Functions-----------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-# logging that is sent through the bot
+async def handle_purge(ctx, settings, amount=10, confirm=False):
+    """Authorization and limits are enforced locally, not just in Discord's UI."""
+    if ctx.guild is None or ctx.guild.id not in settings.guild_ids:
+        await ctx.respond("This command is only available in configured servers.", ephemeral=True)
+        return
+    if not settings.moderation_enabled:
+        await ctx.respond("Moderation is disabled in this installation.", ephemeral=True)
+        return
+    if type(amount) is not int or not 1 <= amount <= 100 or confirm is not True:
+        await ctx.respond("Choose 1–100 messages and set confirm to true. Pinned messages are kept.", ephemeral=True)
+        return
+    author_permissions = ctx.channel.permissions_for(ctx.author)
+    bot_permissions = ctx.channel.permissions_for(ctx.guild.me)
+    if not author_permissions.manage_messages:
+        await ctx.respond("You need Manage Messages in this channel.", ephemeral=True)
+        return
+    if not (bot_permissions.manage_messages and bot_permissions.read_message_history and bot_permissions.view_channel):
+        await ctx.respond("I need View Channel, Read Message History and Manage Messages here.", ephemeral=True)
+        return
+    if not hasattr(ctx.channel, "purge"):
+        await ctx.respond("This channel does not support message cleanup.", ephemeral=True)
+        return
+    await ctx.defer(ephemeral=True)
+    try:
+        deleted = await ctx.channel.purge(
+            limit=amount, before=ctx.interaction.created_at,
+            check=lambda message: not message.pinned,
+            reason="TigBot confirmed moderator cleanup",
+        )
+    except discord.HTTPException:
+        await ctx.respond("Cleanup could not finish. Some messages may already have been deleted.", ephemeral=True)
+        return
+    await ctx.respond(f"Deleted {len(deleted)} messages; pinned messages were kept.", ephemeral=True)
 
 
-async def log_jcall(memb_name, chnl, call):
-    if log_joke_calls is True:
-        now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        channel = bot.get_channel(log_channel_id)
-        await channel.send(f'```[{now}]{memb_name} called {call} in \"{chnl.name}|ID:{chnl.id}\"```')
+def create_bot(settings: Settings, *, storage=None, ai=None):
+    settings.validate()
+    store = storage if storage is not None else Storage(settings.data_dir)
+    service = ai if ai is not None else AIService(settings.ai_enabled, settings.openai_api_key, settings.openai_model)
+    bot = TigBot(settings, store, service)
+    guilds = list(settings.guild_ids)
 
-    else:
-        pass
-    return
-
-
-async def log_vc_c(memb_name, chnl):
-    if log_vc_creation is True:
-        channel = bot.get_channel(log_channel_id)
-        await channel.send(f'```[{now}]{memb_name} auto-generated \"{chnl.name}|ID:{chnl.id}\" voice channel```')
-    else:
-        pass
-    return
-
-
-async def log_vc_d(chnl):
-    if log_vc_deletion is True:
-        now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        channel = bot.get_channel(log_channel_id)
-        await channel.send(f'```[{now}]\"{chnl.name}|ID:{chnl.id}\" has 0 members and was deleted```')
-    else:
-        pass
-    return
-
-
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|-----------DB Requests Section------------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-
-
-
-
-
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|----------API Requests Section------------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-
-
-def req_dad_joke():
-  # the headers for the api request that make it go through
-  headers = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_10_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.95 Safari/537.36',
-             'Accept': 'text/plain',
-            }
-
-  # requesting the joke from the api and then parsing the result to get text result dad joke
-  response = requests.get('https://icanhazdadjoke.com/', headers=headers)
-  soup = BeautifulSoup(response.content, 'html.parser')
-  # returning the dad joke in raw text form
-  return str(soup)
-
-
-def req_nsfw_joke():
-  # the headers for the api request that make it go through
-  headers = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_10_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.95 Safari/537.36',
-            }
-
-  # requesting the joke from the api and then parsing the result to get text result nsfw joke
-  response = requests.get('https://v2.jokeapi.dev/joke/Dark?format=txt&type=single', headers=headers)
-  soup = BeautifulSoup(response.content, 'html.parser')
-  # returning the dad joke in raw text form
-  return str(soup)
-
-
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|--------------Main-Functions--------------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-
-
-# request a joke and if the joke db is gone, request through api (src is how the joke is sourced)
-def fetchjoke(src):
-    # the list of joke categories in the database lol
-    joke_indexes = []
-    db_size = cn.select_one("jokes.db", "SELECT Count(*) FROM jokes")
-
-    # ensure that the id has not been selected in the last 100 times
-    complete = False
-    while not complete:
-        s_index = random.randrange(1, int(db_size), 1)
-        if s_index in joke_indexes:
-            pass
-        else:
-            complete = True
-        # remove the 101th entry if it is added
-        if len(joke_indexes) >= 101:
-            del joke_indexes[-1]
-
-    if src == "random":
-
-        joke = cn.select_one('jokes.db', f"SELECT joke FROM jokes WHERE rowid={s_index}")
-        san = joke.replace('#','"')
-        joke = san.replace("^","'")
-
-        joke = f"```css\n{joke}\n[joke: {s_index}]\n```"
-        return joke
-    else:
-        return "-BLANK-"
-
-
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|--------------Slash-Commands--------------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-
-
-@bot.slash_command(guild_ids=guild_id_lst, name = "botinfo")
-async def botinfo(ctx):
-    await ctx.respond(f"```py\n{program_info}\n```")
-
-
-@bot.slash_command(guild_ids=guild_id_lst, name='avatar', help='fetch avatar of a user')
-async def dp(ctx, *, member: discord.Member = None):
-    if not member:
-        member = ctx.message.author
-    userAvatar = member.avatar
-    await ctx.respond(userAvatar)
-    return
-
-
-# /randjoke command response
-@bot.slash_command(guild_ids=guild_id_lst, name = "randjoke", description = "Ask and recieve a random joke!")
-async def randjoke(ctx):
-    joke = fetchjoke('random')
-    await ctx.respond(joke)
-    await log_jcall(ctx.author.name, ctx.channel, "randjoke")
-
-
-# check if a user has a certain permission level my roles (bool return)
-async def admin_check(ctx):
-    # check for owner status
-    if ctx.author.guild_permissions.administrator:
-        return True
-    else:
-        pass
-
-    # check their rolls to see if they have admin
-    for role in ctx.author.roles:
-        if role.permissions.administrator:
+    async def scope(ctx):
+        if ctx.guild is not None and ctx.guild.id in settings.guild_ids:
             return True
-        else:
-            pass
-    return False
+        await ctx.respond("This command is only available in configured servers.", ephemeral=True)
+        return False
 
-
-# purge a number of messages from a channel if you have admin or an admin role
-@bot.slash_command(guild_ids=guild_id_lst, name = "purge", description = "purge a number of messages from a channel")
-async def purge(ctx, amount: int = 1000000):
-    if await admin_check(ctx) is True:
-        await ctx.channel.purge(limit=amount)
-        await ctx.respond(f"```clearing {amount} messages```")
-
-        return
-    else:
-        pass
-
-    await ctx.respond("```you need admin to execute this command```")
-    return
-
-
-# purge a number of messages from a channel if you have admin or an admin role
-@bot.slash_command(guild_ids=guild_id_lst, name = "util", description = "utilities for administration")
-async def util(ctx):
-    auth = ctx.author
-    send = ""
-
-    # a list of utility functions
-    util_dict = {0: ["Refresh Config", refresh_config],
-                 1: ["Show Database Size", database_size],
-                 2: ["Show Last Startup", last_startup],
-                }
-
-    # trigger the typing response for the user
-    async def send_typing_interval():
-        while True:
-            await ctx.channel.trigger_typing()
-
-    # This will make sure the user gave a correct response
-    def check(msg):
-        util_keys = util_dict.keys()
-        # check if user input is in the options and if not wait for correct input
-        try:
-            if int(msg.content) in util_keys and msg.author == auth:
-                in_dict = True
-                # informing the user the selected option is running
-                send = util_dict[int(msg.content)]
-            else:
-                in_dict = False
-        except (TypeError, ValueError):
-                in_dict = False
-        return msg.author == ctx.author and msg.channel == ctx.channel and in_dict
-
-    async def del_last(ctx):
-        # search last messages to delete original reply from the bot
-        found = False
-        async for sent in ctx.channel.history(limit=10):
-            if sent.content[0:5] == "```py" and sent.author.id == bot.user.id and found is False:
-                # print(sent.content)
-                de = await ctx.fetch_message(sent.id)
-                await de.delete()
-                found = True
-
-
-    # if a user has permission to execute the command
-    if await admin_check(ctx) is True:
-        util_str = ""  # contains list of options for the user.
-        # turn the dict of options into a string to be printed 
-        for count, item in enumerate(util_dict.values()):
-            util_str += f"\n{count}: {item[0]}"
-        
-        botm = await ctx.respond(f"```py\nChoose an option by number: {util_str}```")  # bot response
-        send_typing_task = asyncio.create_task(send_typing_interval())
-
-        # try to recieve a reply from a user
-        try:
-            msg = await bot.wait_for("message", check=check, timeout=30)
-            await msg.delete()
-            await del_last(ctx)
-    
-            
-            # inform the user the command is being run
-            t1 = util_dict[int(msg.content)]
-            t2 = t1[0]
-            send_typing_task.cancel()
-            inform = await t1[1](ctx)
-            if inform != None:
-                await ctx.respond(inform)
-            else:
-                pass
-
-
-        except asyncio.TimeoutError:
-            send_typing_task.cancel()
-            await ctx.respond(f"```arm\nSORRY, you took too long to respond and your command has timed out!\n```")
-            await del_last(ctx)
-            
+    async def delete_empty_voice(guild, channel_id):
+        channel = guild.get_channel(channel_id)
+        # Missing cache entries are not evidence that a channel was deleted.
+        if not isinstance(channel, discord.VoiceChannel):
             return
+        if channel.id == settings.vc_creation_id or channel.category_id != settings.vc_category_id:
+            return
+        # Without the privileged members intent, the member cache can be empty
+        # while people are connected. Voice states are authoritative here.
+        if not channel.voice_states:
+            await channel.delete(reason="TigBot empty generated voice channel")
+            await asyncio.to_thread(store.remove_voice, guild.id, channel.id)
 
-    # if the user does not have permission to do a command
-    else:
-        await ctx.respond(f"```py\nYou need Admin to execute this command\n```")
+    @bot.event
+    async def on_ready():
+        async with bot.voice_lock:
+            if bot.startup_complete:
+                return
+            LOG.info("Bot connected.")
+            if settings.voice_cleanup_on_startup and settings.vc_creation_id:
+                for guild_id in settings.guild_ids:
+                    guild = bot.get_guild(guild_id)
+                    if guild is None or guild.unavailable:
+                        continue
+                    for channel_id in await asyncio.to_thread(store.voices, guild_id):
+                        try:
+                            await delete_empty_voice(guild, channel_id)
+                        except discord.HTTPException:
+                            LOG.warning("Startup voice cleanup failed; retained channel state.")
+            bot.startup_complete = True
 
+    @bot.slash_command(guild_ids=guilds, name="botinfo", description="Show TigBot version and credits")
+    async def botinfo(ctx):
+        if await scope(ctx):
+            await ctx.respond(program_info, ephemeral=True)
 
-# refreshes the config and anything that would change with the refresh
-async def refresh_config(ctx):
-    importlib.reload(tc)
-    await set_bot_status()  # set the bot status
-    now = datetime.now().strftime('%Y-%m-%d %H:%M:%S')  # set date-time
-    cn.input_one('tigbot.db', 'bot_logs', ("utility", 'refresh config', 0, 0, now))
-    return "```diff\n+config reloaded\n+bot status updated\n```"
+    @bot.slash_command(guild_ids=guilds, name="avatar", description="Show a member's avatar")
+    async def avatar(ctx, member: discord.Member = None):
+        if await scope(ctx):
+            await ctx.respond(str((member or ctx.author).display_avatar.url))
 
-
-# returns to the user the size of the database
-async def database_size(ctx):
-    cn.input_one('tigbot.db', 'bot_logs', ("utility", 'show database size', 0, 0, now))  # database log the command execution
-    
-    try:  # fetch main database size if it exists
-        main_s = os.path.getsize(tc.database_name)
-        m_kb = main_s / 1000
-        m_mb = m_kb / 1000
-        m_gb = m_mb / 1000
-        main_det = f"+{tc.database_name}+\n-[kb] {m_kb}\n-[mb] {m_mb}\n-[gb] {m_gb}"
-    except FileNotFoundError:
-        main_det = f"⣿¤{tc.database_name}¤⣿ NOT FOUND"
-
-    try:  # fetch joke database size if it exists
-        joke_s = os.path.getsize(tc.joke_database)
-        j_kb = joke_s / 1000
-        j_mb = j_kb / 1000
-        j_gb = j_mb / 1000
-        joke_det = f"+{tc.joke_database}+\n-[kb] {j_kb}\n-[mb] {j_mb}\n-[gb] {j_gb}"
-    except FileNotFoundError:
-        joke_det = f"⣿¤{tc.joke_database}¤⣿ NOT FOUND"
-
-    return f"```diff\n{main_det}\n\n{joke_det}\n```"
-
-
-# returns to the user the last time the bot was started up
-async def last_startup(ctx):
-    size = os.path.getsize(tc.database_name)
-    su = cn.select_one('tigbot.db', "SELECT timestamp FROM bot_logs WHERE event='startup' ORDER BY ROWID DESC LIMIT 1;")
-    cn.input_one('tigbot.db', 'bot_logs', ("utility", 'show last startup', 0, 0, now))
-    return f"```diff\n+Last startup is\n-{su}\n```"
-
-
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|----------------Bot-Events----------------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-
-
-@bot.event
-async def on_member_join(member):
-    await member.send(
-        f'Welcome to the server, {member.mention}! Enjoy your stay here.'
-    )
-
-
-@bot.event
-async def on_voice_state_update(member, before, after):
-    
-    # check if user that joined was a bot (prevents trolling)
-    if after is not member.bot:
-      pass
-    else:
-      pass
-    
-    # this is the chat that is reported to in order to inform of someone joining the vc
-    specCh = bot.get_channel(log_channel_id)
-    
-    # if the person is joining the channel, make a new vc
-    if after.channel is not None and after.channel.id == vc_creation_id:
-        
-        guild = bot.get_guild(member.guild.id)
-        cat = discord.utils.get(guild.categories, name=vc_creation_category)
-        v_channel = await guild.create_voice_channel(f"{vc_pre_decor}{member.name}{vc_post_decor}", category=cat) 
-        channel = bot.get_channel(int(v_channel.id))
-        # adding the voice channel to the vc hist and the temp storage for deletion when empty
-
-        unix = time.time()
-        cn.input_one('tigbot.db', 'generated_vc', (str(channel.name), int(v_channel.id), member.guild.id))
-        await log_db_gen_vc('created', str(channel.name), int(v_channel.id), str(member.name), str(member.id), member.guild.id)
-        # cn.input_one('tigbot.db', 'generated_vc_hist', (str(channel.name), int(v_channel.id), str(member.id), member.guild.id, unix))
-        await member.move_to(channel)
-        await log_vc_c(member.name, channel)
-
-        # add the channel id to the list of generated channels 
-        created_vc.append(v_channel.id)
-        
-    # if somone is leaving vc, check all generated vc to check if any are empty and should be deleted
-    elif before.channel is not None:
-        
-        # make sure the person left a generated vc before checking the list
-        if before.channel.id in created_vc:
-            # iterate the list of generated vc and check each for 0 members
-            for count, id_num in enumerate(created_vc):
-                # refresh the channel from the API
-                channel = bot.get_channel(int(id_num))
-                # make sure the instance is a vc
-                if isinstance(channel, discord.VoiceChannel):
-                    # if a generated vc is empty, delete it
-                    if len(channel.members) == 0:
-                        await channel.delete()
-                        await log_vc_d(channel)
-                        # remove deleted vc from database
-                        cn.execute("tigbot.db", f"DELETE FROM generated_vc WHERE vc_id={id_num}")
-                        await log_db_gen_vc('deleted', str(channel.name), int(channel.id), str(member.name), str(member.id), member.guild.id)
-                        del created_vc[count]
-                    else:
-                        pass
-                else:
-                    pass
-                
-
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|-------------AI Response Bot--------------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-
-openai.api_key = os.getenv('OPENAI_KEY')
-IGNORE_PREFIX = "/"
-CHANNELS = tc.ai_channels
-
-
-@bot.event
-async def on_message(message):
-    u_msg = message.content
-    bot_name = bot.user.name .replace(' ', '_').replace(r'[^\w\s]', '')
-    username = message.author.display_name.replace(' ', '_').replace(r'[^\w\s]', '')
-    # stop if message is authored by a bot OR has an https req in it.
-    if message.author.bot or "https:" in u_msg:
-        return
-    elif message.content.startswith(IGNORE_PREFIX) or message.channel.id not in CHANNELS:
-        return
-    elif bot.user.id not in [mention.id for mention in message.mentions]:
-        return
-
-    # typing appearance for the bot
-    async def send_typing_interval():
-        while True:
-            await message.channel.trigger_typing()
-            await asyncio.sleep(tc.ai_sleep_time)
-    send_typing_task = asyncio.create_task(send_typing_interval())
-
-    add_c = []
-    conversation = []
-    # the initial ai personality prompt
-    conversation.append(tc.ai_personality_prompt)
-
-    # get the history of the conversation in the channel
-    async for msg in message.channel.history(limit=tc.ai_conv_history):
-        # case that the input is a bot add the message as 'assistant'
-        if msg.author.id == bot.user.id:
-            # append the line to the history
-            add_c.append({
-                'role': 'assistant',
-                'name': bot_name,
-                'content': msg.content,
-            })
-
-        # case that the input message is not from the bot or any bots
-        elif not msg.author.bot:
-            # remove the @ from user messages
-            try:
-                if msg.content[0] == '<' and ">" in msg.content[5:26]:
-                    trash, pss = msg.content.split(">", 1)
-                else:
-                    pss = msg.content
-            except IndexError:
-                pss = msg.content
-            # append to the conversation
-            add_c.append({
-            'role': 'user',
-            'name': username,
-            'content': pss,
-            })
-
-    conversation.extend(add_c[::-1])
-
-    try:
-        # request the api for chat completion
-        response = openai.ChatCompletion.create(model='gpt-3.5-turbo', messages=conversation)
-        
-    # catch errors related to token length
-    except (openai.error.InvalidRequestError,
-           ):
-        await message.reply("```sh\nPlease try sending a shorter message, if the issue persist inform staff!\n```")
-        send_typing_task.cancel()
-        return
-    
-    # catch mosty authentication errors 
-    except (openai.error.APIError,
-            openai.error.InvalidAPIType,
-            openai.error.OpenAIError,
-            openai.error.APIError,
-            openai.error.AuthenticationError,
-            ):
-        await message.reply("```sh\nThe API key for chat GPT is incorrect OR authentication has failed for another reason\n```")
-        print('::ERROR:: The API key for chat GPT is incorrect OR authentication has failed for another reason')
-        send_typing_task.cancel()
-        return
-
-    # catch any other errors and bail to prevent crashing
-    except Exception:
-        await message.reply("```sh\nAn unknown error has taken place, if the issue persist inform staff!\n```")
-        print('::ERROR:: An unknown error has taken place, if the issue persist inform staff!')
-        send_typing_task.cancel()
-        return
-    
-    
-    # cancel the typing task
-    send_typing_task.cancel()
-    # the bot message from the response
-    bot_message = response.choices[-1].message.content
-    # send the bot message to the channel in chunks
-    chunk_size_limit = 2000
-    res = ''
-    for i in range(0, len(bot_message), chunk_size_limit):
-        chunk = bot_message[i:i + chunk_size_limit]
-        await message.reply(chunk)
-        res += str(chunk)
-
-    await tl.log_db_ai_conversations(str(message.author.name), int(message.author.id), str(u_msg), str(bot_message), str(message.guild.id))
-
-
-#⣿¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤¤⣿
-#|------------DB Syncronization-------------|
-#⣿▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄⣿
-
-
-async def startup_vc_purge():
-    # if a generated vc is empty, delete it
-    global created_vc, guild_id_
-
-    # iterate through the list of generated vc id
-    for count, vcid in enumerate(created_vc):
+    @bot.slash_command(guild_ids=guilds, name="randjoke", description="Read a joke from the optional local collection")
+    async def randjoke(ctx):
+        if not await scope(ctx):
+            return
+        await ctx.defer()
         try:
-            guild = bot.get_guild(int(guild_id_))
-            channel = guild.get_channel(int(vcid))
-            members = channel.members
-            if isinstance(channel, discord.VoiceChannel):
-                # if the channel has 0 members then delete it
-                if len(channel.members) == 0:
-                    try:
-                        await channel.delete()
-                    except Exception:
-                        print(f'Channel not found [{vcid}]')
-                    # remove deleted vc from database
-                    cn.execute("tigbot.db", f"DELETE FROM generated_vc WHERE vc_id={vcid}")
-                    del created_vc[count]
-                else:
-                    pass
-        # attribute error means that the channel no longer exists so skip delete
-        except AttributeError:
-            cn.execute("tigbot.db", f"DELETE FROM generated_vc WHERE vc_id={vcid}")
-            del created_vc[count]
+            joke = await asyncio.to_thread(read_joke, settings.joke_database)
+        except (sqlite3.Error, OSError):
+            joke = None
+        await ctx.respond(joke or "The optional joke collection is not configured or is unavailable.")
 
+    @bot.slash_command(guild_ids=guilds, name="purge", description="Delete up to 100 messages after explicit confirmation")
+    @discord.default_permissions(manage_messages=True)
+    async def purge(ctx, amount: discord.Option(int, min_value=1, max_value=100) = 10, confirm: bool = False):
+        await handle_purge(ctx, settings, amount, confirm)
+
+    @bot.slash_command(guild_ids=guilds, name="util", description="View bot diagnostics or refresh its status")
+    @discord.default_permissions(administrator=True)
+    async def util(ctx, action: discord.Option(str, choices=["database_size", "last_startup", "refresh_status"])):
+        if not await scope(ctx):
+            return
+        if not ctx.author.guild_permissions.administrator:
+            await ctx.respond("You need Administrator to use diagnostics.", ephemeral=True)
+            return
+        if action == "database_size":
+            size = store.path.stat().st_size if store.path.exists() else 0
+            await ctx.respond(f"Runtime database: {size:,} bytes.", ephemeral=True)
+        elif action == "last_startup":
+            await ctx.respond(f"Last startup (UTC): {await asyncio.to_thread(store.last_startup)}", ephemeral=True)
         else:
-            pass
+            await bot.change_presence(activity=discord.Activity(type=discord.ActivityType.watching, name="over the server"))
+            await ctx.respond("Status refreshed. Configuration changes take effect after restart.", ephemeral=True)
+
+    @bot.event
+    async def on_voice_state_update(member, before, after):
+        if member.bot or member.guild.id not in settings.guild_ids or not settings.vc_creation_id:
+            return
+        if before.channel == after.channel:
+            return
+        async with bot.voice_lock:
+            guild = member.guild
+            if after.channel is not None and after.channel.id == settings.vc_creation_id:
+                def still_in_creator():
+                    return (member.voice is not None and member.voice.channel is not None
+                            and member.voice.channel.id == settings.vc_creation_id)
+
+                # Events can wait behind another channel operation. Never move
+                # someone back after they have already left the creator.
+                if not still_in_creator():
+                    return
+                category = guild.get_channel(settings.vc_category_id)
+                if not isinstance(category, discord.CategoryChannel):
+                    LOG.warning("Voice category unavailable; creation skipped.")
+                    return
+                channel = await guild.create_voice_channel(
+                    f"🔊・{member.display_name}'s VC"[:100], category=category,
+                    reason="TigBot requested temporary voice channel",
+                )
+                try:
+                    await asyncio.to_thread(store.add_voice, guild.id, channel.id)
+                    if not still_in_creator():
+                        if not channel.voice_states:
+                            await channel.delete(reason="TigBot stale voice request rollback")
+                            await asyncio.to_thread(store.remove_voice, guild.id, channel.id)
+                        return
+                    await member.move_to(channel)
+                except (discord.HTTPException, sqlite3.Error, OSError):
+                    if not channel.voice_states:
+                        await channel.delete(reason="TigBot voice creation rollback")
+                        await asyncio.to_thread(store.remove_voice, guild.id, channel.id)
+                    LOG.warning("Voice move failed; any occupied channel was retained.")
+                    return
+            if before.channel is not None:
+                if before.channel.id in await asyncio.to_thread(store.voices, guild.id):
+                    await delete_empty_voice(guild, before.channel.id)
+
+    @bot.event
+    async def on_message(message):
+        if not settings.ai_enabled or message.author.bot or message.guild is None:
+            return
+        if message.guild.id not in settings.guild_ids or message.channel.id not in settings.ai_channel_ids:
+            return
+        if bot.user is None or not any(user.id == bot.user.id for user in message.mentions):
+            return
+        if bot.ai_lock.locked() or time.monotonic() < bot.next_ai_at:
+            return
+        prompt = message.content.replace(f"<@{bot.user.id}>", "").replace(f"<@!{bot.user.id}>", "").strip()
+        async with bot.ai_lock:
+            bot.next_ai_at = time.monotonic() + 10
+            try:
+                async with message.channel.typing():
+                    reply = await service.respond(prompt)
+            except AIError:
+                reply = "AI is unavailable or the prompt is invalid. Try a message of 1–4000 characters later."
+            await message.reply(reply, allowed_mentions=discord.AllowedMentions.none(), mention_author=False)
+
+    @bot.event
+    async def on_application_command_error(ctx, error):
+        # SDK exceptions can contain message bodies/tokens: never log their text.
+        LOG.error("A command failed.")
+        await ctx.respond("That command could not finish. Please try again later.", ephemeral=True)
+
+    @bot.event
+    async def on_error(event, *args, **kwargs):
+        LOG.error("A bot event failed; no event content was logged.")
+
+    return bot
 
 
-def db_vc_sync():  # sync the history of the generated vc from the db
-    global created_vc, guild_id_
-    cn.refresh_database_structures()
-    v_ids = cn.select_all('tigbot.db', "SELECT vc_id FROM generated_vc")
-    guild_id_ = cn.select_one('tigbot.db', "SELECT guild_id FROM generated_vc")
-    for item in v_ids:
-        created_vc.append(int(item))
-    return
-    
-
-def run():
-    db_vc_sync()  # activate syncing the database memory of vc creation
+def run(argv=None):
+    parser = argparse.ArgumentParser(description="TigBot 2.0 development bot")
+    parser.add_argument("--check-config", action="store_true", help="Validate configuration without connecting or creating a database")
+    args = parser.parse_args(argv)
+    load_dotenv(REPOSITORY / ".env", override=False)
+    logging.basicConfig(level=logging.WARNING, format="%(levelname)s: %(message)s")
+    LOG.setLevel(logging.INFO)
+    # Never emit dependency exception/request details (which can include content).
+    for name in ("discord", "openai", "httpx", "httpcore"):
+        logger = logging.getLogger(name)
+        logger.handlers = [logging.NullHandler()]
+        logger.propagate = False
     try:
-        bot.run(os.getenv("DISCORD_TOKEN"))  # run the discord bot
-    except (discord.errors.LoginFailure):
-        print("::ERROR:: discord token provided in .env is not correct or a connection has failed")
-        exit()
+        settings = load_settings()
+        settings.validate(require_token=True)
+        if args.check_config:
+            print("Configuration valid. No connection or database write performed.")
+            return 0
+        store = Storage(settings.data_dir)
+        store.initialize()
+        bot = create_bot(settings, storage=store)
+        bot.run(settings.discord_token)
+    except ConfigurationError as error:
+        LOG.error("%s", error)
+        return 2
+    except (discord.LoginFailure, discord.PrivilegedIntentsRequired):
+        LOG.error("Discord authentication or intent configuration failed.")
+        return 1
+    except Exception:
+        LOG.error("Startup or runtime failed; check configuration, storage permissions and connectivity.")
+        return 1
+    return 0
 
 
-run()
-
+if __name__ == "__main__":
+    raise SystemExit(run())
