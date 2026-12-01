@@ -31,7 +31,6 @@ jobs:
       OPENAI_KEY: ""
       TIGBOT_AI_ENABLED: "false"
       TIGBOT_MODERATION_ENABLED: "false"
-      TIGBOT_DATA_DIR: ${{ runner.temp }}/tigbot-tests
     steps:
       - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
         with:
@@ -53,6 +52,8 @@ jobs:
       - name: Compile source
         run: python -m compileall -q "TigBot 0_4" scripts tests
       - name: Run tests without service credentials
+        env:
+          TIGBOT_DATA_DIR: ${{ runner.temp }}/tigbot-tests
         run: python -m unittest discover -s tests -v
 
   container:
