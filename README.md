@@ -1,5 +1,7 @@
 # TigBot 2.0 — development
 
+[![TigBot checks](https://github.com/ChaseTigerJ/TigBot/actions/workflows/ci.yml/badge.svg?branch=tigbot-2.0)](https://github.com/ChaseTigerJ/TigBot/actions/workflows/ci.yml?query=branch%3Atigbot-2.0)
+
 A multi-use, open-source Discord bot, originally programmed by **Blk-S-Bellamy**.
 This modernization lives in [ChaseTigerJ/TigBot](https://github.com/ChaseTigerJ/TigBot),
 on the `tigbot-2.0` branch. The [original project](https://github.com/Blk-S-Bellamy/TigBot)
@@ -128,8 +130,9 @@ The 80-test suite passed locally on Python 3.11, 3.12, and 3.13. The optional SD
 integration check is skipped in the core-only environment; with the SDK installed,
 it uses a fake HTTP transport. No live Discord or OpenAI connection was made, and
 no production token was used. Docker is unavailable on this workstation, so image
-builds and actual Compose validation remain unverified locally. Remote GitHub
-Actions results are pending the development-branch push and workflow run.
+builds and actual Compose validation remain unverified locally. GitHub CI checks
+these on Linux; consult the [development-branch runs](https://github.com/ChaseTigerJ/TigBot/actions/workflows/ci.yml?query=branch%3Atigbot-2.0)
+for remote test and build results. Live Discord behavior remains unverified.
 
 ### Continuous checks
 
