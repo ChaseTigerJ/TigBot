@@ -1,3 +1,11 @@
+HISTORICAL TIGBOT 0.4 DOCUMENTATION -- NOT CURRENT INSTALLATION INSTRUCTIONS
+For TigBot 2.0 setup, configuration, testing, and privacy guidance, read
+../README.md in the repository root. The commands below are retained only for
+historical reference; do not install their obsolete packages or extract/import
+the inherited databases automatically. The legacy installer is retired.
+
+----- Original documentation follows -----
+
 !! JOKES.DB MUST BE UNZIPPED BEFORE RUNNING THE BOT TO ACCESS THE JOKES !!
 
 ## DEBIAN BASED LINUX ##-----------------------------------------------------

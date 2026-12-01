@@ -1,0 +1,14 @@
+# Explicit allowlist: private files never reach the Docker build context.
+**
+!Dockerfile
+!requirements.txt
+!requirements-ai.txt
+!LICENSE
+!ATTRIBUTION.md
+!README.md
+!TigBot 0_4/
+!TigBot 0_4/TigBot_run.py
+!TigBot 0_4/TigBot_main.py
+!TigBot 0_4/TigBot_config.py
+!TigBot 0_4/TigBot_storage.py
+!TigBot 0_4/TigBot_ai.py

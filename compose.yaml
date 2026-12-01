@@ -1,0 +1,34 @@
+name: tigbot-development
+
+services:
+  tigbot:
+    build:
+      context: .
+      args:
+        INSTALL_AI: ${TIGBOT_INSTALL_AI:-false}
+    env_file:
+      - .env
+    environment:
+      TIGBOT_DATA_DIR: /data
+    volumes:
+      - tigbot-data:/data
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  tigbot-data:
